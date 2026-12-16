@@ -14,7 +14,7 @@ function get_refresh_cookie_options() {
     return {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
+        sameSite: "none",
         path: "/api/users/refresh"
     };
 }
