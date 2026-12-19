@@ -1,0 +1,28 @@
+{
+    "name": "eduai-backend",
+    "version": "1.0.0",
+    "description": "EduAI educational platform backend",
+    "main": "src/server.js",
+    "type": "commonjs",
+    "scripts": {
+        "start": "node src/server.js",
+        "dev": "node --watch src/server.js",
+        "test": "node --test tests/admin_user.validator.test.js tests/auth.middleware.test.js tests/class.validator.test.js tests/course.validator.test.js tests/health.test.js tests/lesson.validator.test.js tests/payment.signature.test.js tests/kashier_payment_session.test.js tests/kashier_order_reconciliation.test.js tests/payment.service_status.test.js tests/kashier_webhook_policy.test.js tests/payment.service.test.js tests/payment.webhook_limiter.test.js tests/payment.validator.test.js tests/user.validator.test.js tests/bunny_stream_security.test.js tests/video.validator.test.js tests/kashier_money_parsing.test.js tests/job_lock.test.js tests/payment.http_hardening.test.js",
+        "migrate:auth": "node scripts/migrate_auth_tokens.js",
+        "check": "node scripts/check_syntax.js",
+        "payments:sweep": "node scripts/reconcile_pending_payments.js",
+        "test:payment:real-db": "node tests/payment_real_database_e2e.js"
+    },
+    "engines": {
+        "node": ">=20.19.0"
+    },
+    "dependencies": {
+        "bcrypt": "^6.0.0",
+        "cookie-parser": "^1.4.7",
+        "dotenv": "^18.0.10",
+        "express": "^5.3.0",
+        "express-rate-limit": "^8.7.5",
+        "jsonwebtoken": "^9.0.3",
+        "mongoose": "^9.13.2"
+    }
+}
