@@ -147,6 +147,13 @@ const exam_schema = new mongoose.Schema({
     }
 });
 
+// A lesson can have only one exam, regardless of publication status.
+// This database-level unique index also protects against concurrent requests.
+exam_schema.index(
+    { lesson: 1 },
+    { unique: true, name: "unique_exam_per_lesson" }
+);
+
 // Supports listing published exams for one lesson.
 exam_schema.index(
     { lesson: 1, is_published: 1, createdAt: -1 },
