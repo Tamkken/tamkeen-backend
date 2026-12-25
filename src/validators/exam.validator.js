@@ -298,11 +298,78 @@ const validate_get_admin_exams = (req, res, next) => {
     return next();
 };
 
+const validate_attempt_exam_id_param = (req, res, next) => {
+    const error = validate_id_param(req.params.exam_id, "exam ID");
+
+    if (error) {
+        return next(error);
+    }
+
+    return next();
+};
+
+const validate_attempt_id_param = (req, res, next) => {
+    const error = validate_id_param(req.params.attempt_id, "attempt ID");
+
+    if (error) {
+        return next(error);
+    }
+
+    return next();
+};
+
+const validate_submit_exam = (req, res, next) => {
+    if (!req.body || typeof req.body !== "object" || Array.isArray(req.body)) {
+        return next(AppError("Request body must be a JSON object", 400));
+    }
+
+    if (has_unsupported_fields(req.body, ["answers"])) {
+        return next(AppError("Request contains unsupported fields", 400));
+    }
+
+    if (!Array.isArray(req.body.answers) || req.body.answers.length > 100) {
+        return next(AppError("Answers must be an array containing no more than 100 items", 400));
+    }
+
+    const seen_question_ids = new Set();
+
+    for (let index = 0; index < req.body.answers.length; index += 1) {
+        const submitted = req.body.answers[index];
+
+        if (!submitted || typeof submitted !== "object" || Array.isArray(submitted)) {
+            return next(AppError(`Answer ${index + 1} must be an object`, 400));
+        }
+
+        if (has_unsupported_fields(submitted, ["question_id", "answer"])) {
+            return next(AppError(`Answer ${index + 1} contains unsupported fields`, 400));
+        }
+
+        if (!is_valid_object_id(submitted.question_id)) {
+            return next(AppError(`Answer ${index + 1} has an invalid question_id`, 400));
+        }
+
+        if (seen_question_ids.has(submitted.question_id)) {
+            return next(AppError(`Question ${index + 1} was answered more than once`, 400));
+        }
+
+        seen_question_ids.add(submitted.question_id);
+
+        if (typeof submitted.answer !== "boolean" && !Number.isSafeInteger(submitted.answer)) {
+            return next(AppError(`Answer ${index + 1} must be a boolean or integer`, 400));
+        }
+    }
+
+    return next();
+};
+
 module.exports = {
     validate_create_exam,
     validate_exam_id_param,
     validate_lesson_id_param,
     validate_get_lesson_exams,
     validate_get_my_exams,
-    validate_get_admin_exams
+    validate_get_admin_exams,
+    validate_attempt_exam_id_param,
+    validate_attempt_id_param,
+    validate_submit_exam
 };
