@@ -26,6 +26,60 @@ function has_unsupported_fields(data, allowed_fields) {
     );
 }
 
+function validate_pagination(query) {
+    if (
+        (query.page !== undefined && typeof query.page !== "string") ||
+        (query.limit !== undefined && typeof query.limit !== "string")
+    ) {
+        return AppError("Pagination values must be single values", 400);
+    }
+
+    const page = query.page === undefined ? 1 : Number(query.page);
+    const limit = query.limit === undefined ? 20 : Number(query.limit);
+
+    if (!Number.isSafeInteger(page) || page < 1) {
+        return AppError("Page must be a positive integer", 400);
+    }
+
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+        return AppError("Limit must be between 1 and 100", 400);
+    }
+
+    if (!Number.isSafeInteger((page - 1) * limit)) {
+        return AppError("Invalid pagination values", 400);
+    }
+
+    return { page, limit };
+}
+
+function validate_id_param(value, field_name) {
+    if (!is_valid_object_id(value)) {
+        return AppError(`Invalid ${field_name}`, 400);
+    }
+
+    return null;
+}
+
+const validate_exam_id_param = (req, res, next) => {
+    const error = validate_id_param(req.params.id, "exam ID");
+
+    if (error) {
+        return next(error);
+    }
+
+    return next();
+};
+
+const validate_lesson_id_param = (req, res, next) => {
+    const error = validate_id_param(req.params.lesson_id, "lesson ID");
+
+    if (error) {
+        return next(error);
+    }
+
+    return next();
+};
+
 const validate_create_exam = (req, res, next) => {
     if (!req.body || typeof req.body !== "object" || Array.isArray(req.body)) {
         return next(AppError("Request body must be a JSON object", 400));
@@ -91,10 +145,7 @@ const validate_create_exam = (req, res, next) => {
             return next(AppError(`Question ${question_index + 1} contains unsupported fields`, 400));
         }
 
-        if (![
-            "multiple_choice",
-            "true_false"
-        ].includes(question.type)) {
+        if (!["multiple_choice", "true_false"].includes(question.type)) {
             return next(AppError(`Question ${question_index + 1} has an unsupported type`, 400));
         }
 
@@ -171,11 +222,87 @@ const validate_create_exam = (req, res, next) => {
         }
     }
 
+    req.body.lesson_id = req.body.lesson_id.toString();
     req.body.title = req.body.title.trim();
 
     return next();
 };
 
+const validate_get_lesson_exams = (req, res, next) => {
+    if (has_unsupported_fields(req.query, ["page", "limit"])) {
+        return next(AppError("Request contains unsupported query parameters", 400));
+    }
+
+    const pagination = validate_pagination(req.query);
+
+    if (pagination instanceof Error) {
+        return next(pagination);
+    }
+
+    req.pagination = pagination;
+
+    return next();
+};
+
+const validate_get_my_exams = validate_get_lesson_exams;
+
+const validate_get_admin_exams = (req, res, next) => {
+    const allowed_fields = [
+        "page",
+        "limit",
+        "teacher_id",
+        "course_id",
+        "lesson_id",
+        "is_published"
+    ];
+
+    if (has_unsupported_fields(req.query, allowed_fields)) {
+        return next(AppError("Request contains unsupported query parameters", 400));
+    }
+
+    const pagination = validate_pagination(req.query);
+
+    if (pagination instanceof Error) {
+        return next(pagination);
+    }
+
+    for (const field_name of ["teacher_id", "course_id", "lesson_id"]) {
+        if (
+            req.query[field_name] !== undefined &&
+            !is_valid_object_id(req.query[field_name])
+        ) {
+            return next(AppError(`Invalid ${field_name}`, 400));
+        }
+    }
+
+    let is_published;
+
+    if (req.query.is_published !== undefined) {
+        if (req.query.is_published === "true") {
+            is_published = true;
+        } else if (req.query.is_published === "false") {
+            is_published = false;
+        } else {
+            return next(AppError("is_published must be true or false", 400));
+        }
+    }
+
+    req.exam_filters = {
+        ...pagination,
+        teacher_id: req.query.teacher_id,
+        course_id: req.query.course_id,
+        lesson_id: req.query.lesson_id,
+        is_published
+    };
+
+    return next();
+};
+
 module.exports = {
-    validate_create_exam
+    validate_create_exam,
+    validate_exam_id_param,
+    validate_lesson_id_param,
+    validate_get_lesson_exams,
+    validate_get_my_exams,
+    validate_get_admin_exams
 };
