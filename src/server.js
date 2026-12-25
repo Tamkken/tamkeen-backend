@@ -6,7 +6,7 @@ const app = require("./app");
 const connect_DB = require("./config/db");
 const {
     assert_transactions_supported,
-    ensure_payment_indexes
+    ensure_critical_indexes
 } = require("./config/db");
 const {
     get_kashier_config,
@@ -96,7 +96,7 @@ connect_DB()
             console.warn("[MONGODB WARNING]", error.message);
         }
 
-        await ensure_payment_indexes();
+        await ensure_critical_indexes();
 
         server = app.listen(port, () => {
             console.log(`EduAI API is running on port ${port}`);
