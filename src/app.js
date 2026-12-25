@@ -9,6 +9,7 @@ const user_router = require("./routes/user.router");
 const class_router = require("./routes/class.router");
 const course_router = require("./routes/course.router");
 const lesson_router = require("./routes/lesson.router");
+const exam_router = require("./routes/exam.router");
 const video_router = require("./routes/video.router");
 const payment_router = require("./routes/payment.router");
 const not_found = require("./middleware/not_found.middleware");
@@ -52,6 +53,7 @@ app.use("/api/users", user_router);
 app.use("/api/classes", class_router);
 app.use("/api/courses", course_router);
 app.use("/api/lessons", lesson_router);
+app.use("/api/exams", exam_router);
 app.use("/api/videos", video_router);
 app.use("/api/payments", no_store, payment_router);
 
