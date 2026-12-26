@@ -6,6 +6,7 @@ const Subscription = require("../models/subscription");
 const { active_subscription_filter } = require("../utils/subscription_access");
 const { sanitize_exam_for_student } = require("../utils/exam_response");
 const { grade_exam_answers } = require("../utils/exam_grading");
+const { build_question_review } = require("../utils/exam_review");
 const AppError = require("../utils/AppError");
 
 // A short transport grace handles normal network latency at the deadline.
@@ -132,30 +133,36 @@ async function get_active_exam_attempt_service(exam_id, student_id) {
         : null;
 }
 
+// The student has one attempt only: resume it while it is still running,
+// otherwise refuse to start again.
+async function resume_attempt_or_reject(attempt, exam, now) {
+    if (
+        attempt.status === "in_progress" &&
+        !(await expire_attempt_if_needed(attempt, now))
+    ) {
+        // Re-read: a concurrent submit may have finished in the meantime.
+        const active_attempt = await ExamAttempt.findOne({
+            _id: attempt._id,
+            status: "in_progress"
+        }).lean();
+
+        if (active_attempt) {
+            return format_active_attempt(active_attempt, exam, now);
+        }
+    }
+
+    throw AppError("You have already taken this exam", 409);
+}
+
 async function start_exam_service(exam_id, student_id) {
     const exam = await get_accessible_student_exam(exam_id, student_id);
     const now = new Date();
+    const attempt_filter = { student: student_id, exam: exam._id };
 
-    let existing_attempt = await ExamAttempt.findOne({
-        student: student_id,
-        exam: exam._id,
-        status: "in_progress"
-    }).lean();
+    const existing_attempt = await ExamAttempt.findOne(attempt_filter).lean();
 
     if (existing_attempt) {
-        const expired = await expire_attempt_if_needed(existing_attempt, now);
-
-        if (!expired) {
-            const still_active_attempt = await ExamAttempt.findOne({
-                _id: existing_attempt._id,
-                student: student_id,
-                status: "in_progress"
-            }).lean();
-
-            if (still_active_attempt) {
-                return format_active_attempt(still_active_attempt, exam, now);
-            }
-        }
+        return resume_attempt_or_reject(existing_attempt, exam, now);
     }
 
     const attempt = new ExamAttempt({
@@ -175,21 +182,43 @@ async function start_exam_service(exam_id, student_id) {
         await attempt.save();
         return format_active_attempt(attempt.toObject(), exam, now);
     } catch (error) {
-        // Another tab/device may have started the same exam simultaneously.
+        // Another request created the attempt first; the unique index stopped us.
         if (error.code === 11000) {
-            existing_attempt = await ExamAttempt.findOne({
-                student: student_id,
-                exam: exam._id,
-                status: "in_progress"
-            }).lean();
+            const saved_attempt = await ExamAttempt.findOne(attempt_filter).lean();
 
-            if (existing_attempt) {
-                return format_active_attempt(existing_attempt, exam, now);
+            if (saved_attempt) {
+                return resume_attempt_or_reject(saved_attempt, exam, now);
             }
         }
 
         throw error;
     }
+}
+
+async function get_exam_attempt_review_service(exam_id, student_id) {
+    const exam = await get_accessible_student_exam(exam_id, student_id);
+    const attempt_filter = { student: student_id, exam: exam._id };
+
+    let attempt = await ExamAttempt.findOne(attempt_filter).lean();
+
+    if (attempt?.status === "in_progress") {
+        await expire_attempt_if_needed(attempt);
+        attempt = await ExamAttempt.findOne(attempt_filter).lean();
+    }
+
+    if (!attempt) {
+        throw AppError("Exam attempt not found", 404);
+    }
+
+    // Answer keys are only revealed once the attempt can no longer change.
+    if (attempt.status === "in_progress") {
+        throw AppError("Finish the exam before reviewing your answers", 409);
+    }
+
+    return {
+        ...format_attempt_result(attempt, exam),
+        ...build_question_review(exam.questions, attempt.answers)
+    };
 }
 
 async function submit_exam_service(attempt_id, student_id, submitted_answers) {
@@ -271,5 +300,6 @@ module.exports = {
     get_active_exam_attempt_service,
     start_exam_service,
     submit_exam_service,
+    get_exam_attempt_review_service,
     grade_exam_answers
 };
