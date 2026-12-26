@@ -26,7 +26,8 @@ const { no_store } = require("../middleware/security.middleware");
 const {
     get_active_exam_attempt,
     start_exam,
-    submit_exam
+    submit_exam,
+    get_exam_attempt_review
 } = require("../controllers/exam_attempt.controller");
 const {
     validate_attempt_exam_id_param,
@@ -115,6 +116,16 @@ router.post(
     validate_attempt_id_param,
     validate_submit_exam,
     submit_exam
+);
+
+// Available only after the attempt is submitted or expired.
+router.get(
+    "/get_attempt_review/:exam_id",
+    protect,
+    authorize_roles("student"),
+    no_store,
+    validate_attempt_exam_id_param,
+    get_exam_attempt_review
 );
 
 module.exports = router;
