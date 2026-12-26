@@ -35,6 +35,11 @@ const {
     validate_submit_exam
 } = require("../validators/exam.validator");
 
+const {
+    get_exam_results,
+    get_student_attempt
+} = require("../controllers/exam_results.controller");
+
 const router = express.Router();
 
 // A student only receives published exam questions after an active course subscription.
@@ -126,6 +131,29 @@ router.get(
     no_store,
     validate_attempt_exam_id_param,
     get_exam_attempt_review
+);
+
+// Teacher: students' grades for one of their own exams.
+router.get(
+    "/get_exam_results/:exam_id",
+    protect,
+    authorize_roles("teacher"),
+    require_approved_teacher,
+    no_store,
+    validate_attempt_exam_id_param,
+    validate_get_lesson_exams,
+    get_exam_results
+);
+
+// Teacher: one student's finished attempt with their answers.
+router.get(
+    "/get_student_attempt/:attempt_id",
+    protect,
+    authorize_roles("teacher"),
+    require_approved_teacher,
+    no_store,
+    validate_attempt_id_param,
+    get_student_attempt
 );
 
 module.exports = router;
